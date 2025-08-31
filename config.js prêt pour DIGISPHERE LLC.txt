@@ -1,0 +1,58 @@
+// config.js prêt pour DIGISPHERE LLC
+const MY_DOMAIN = "digispherellc.com"
+const START_PAGE = "https://forest-toucan-b53.notion.site/DIGISPHERE-LLC-Policies-Legal-260998df5df4809db44dfb8ab798ce11"
+const DISQUS_SHORTNAME = "" // si pas de Disqus, laisse vide
+
+addEventListener('fetch', event => {
+  event.respondWith(fetchAndApply(event.request))
+})
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, HEAD, POST,PUT, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+}
+
+function handleOptions(request) {
+  if (request.headers.get("Origin") !== null &&
+    request.headers.get("Access-Control-Request-Method") !== null &&
+    request.headers.get("Access-Control-Request-Headers") !== null) {
+    return new Response(null, { headers: corsHeaders })
+  } else {
+    return new Response(null, { headers: { "Allow": "GET, HEAD, POST, PUT, OPTIONS" } })
+  }
+}
+
+async function fetchAndApply(request) {
+  if (request.method === "OPTIONS") return handleOptions(request)
+  let url = new URL(request.url)
+  let response
+  if (url.pathname.startsWith("/app") && url.pathname.endsWith("js")) {
+    response = await fetch(`https://www.notion.so${url.pathname}`)
+    let body = await response.text()
+    try {
+      response = new Response(body.replace(/www.notion.so/g, MY_DOMAIN).replace(/notion.so/g, MY_DOMAIN), response)
+      response.headers.set('Content-Type', "application/x-javascript")
+    } catch (err) { console.log(err) }
+  } else if (url.pathname.startsWith("/api")) {
+    response = await fetch(`https://www.notion.so${url.pathname}`, {
+      body: request.body,
+      headers: { 'content-type': 'application/json;charset=UTF-8', 'user-agent': 'Mozilla/5.0' },
+      method: "POST",
+    })
+    response = new Response(response.body, response)
+    response.headers.set('Access-Control-Allow-Origin', "*")
+  } else if (url.pathname === `/`) {
+    let pageUrlList = START_PAGE.split("/")
+    let redirectUrl = `https://${MY_DOMAIN}/${pageUrlList[pageUrlList.length - 1]}`
+    return Response.redirect(redirectUrl, 301)
+  } else {
+    response = await fetch(`https://www.notion.so${url.pathname}`, {
+      body: request.body,
+      headers: request.headers,
+      method: request.method,
+    })
+    response = new Response(response.body, response)
+  }
+  return response
+}
